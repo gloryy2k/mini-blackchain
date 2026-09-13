@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Blockchain Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a1f4e, #2d1b69);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #3d4db7;
+        }
+        .header h1 { font-size: 24px; color: #7c8aff; }
+        .header .node-info {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        .header .badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .badge-leader { background: #ffd700; color: #000; }
+        .badge-voter { background: #4CAF50; color: #fff; }
+        .badge-valid { background: #2196F3; color: #fff; }
+        .badge-invalid { background: #f44336; color: #fff; }
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .card {
+            background: #141832;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #252a4a;
+        }
+        .card h2 {
+            color: #7c8aff;
+            margin-bottom: 15px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card.full-width { grid-column: 1 / -1; }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+            grid-column: 1 / -1;
+        }
+        .stat-item {
+            background: #1a1f4e;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .stat-item .value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #7c8aff;
+        }
+        .stat-item .label {
+            font-size: 12px;
+            color: #888;
+            margin-top: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #252a4a;
+            font-size: 13px;
+        }
+        th { color: #7c8aff; font-weight: 600; }
+        .hash {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #aaa;
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 13px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            background: #1a1f4e;
+            border: 1px solid #3d4db7;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+        }
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: #3d4db7; color: #fff; }
+        .btn-primary:hover { background: #5c6bc0; }
+        .btn-success { background: #4CAF50; color: #fff; }
+        .btn-success:hover { background: #66BB6A; }
+        .btn-warning { background: #FF9800; color: #fff; }
+        .btn-warning:hover { background: #FFB74D; }
+        .vote-bar {
+            display: flex;
+            height: 30px;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .vote-approve {
+            background: #4CAF50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            transition: width 0.3s;
+        }
+        .vote-reject {
+            background: #f44336;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            transition: width 0.3s;
+        }
+        .vote-pending {
+            background: #555;
+            flex: 1;
+        }
+        .log-area {
+            background: #0d1117;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .log-entry { color: #8b949e; }
+        .log-entry.success { color: #4CAF50; }
+        .log-entry.error { color: #f44336; }
+        .log-entry.info { color: #58a6ff; }
+        .node-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            grid-column: 1 / -1;
+        }
+        .node-btn {
+            padding: 8px 20px;
+            border: 2px solid #3d4db7;
+            background: transparent;
+            color: #7c8aff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .node-btn.active, .node-btn:hover {
+            background: #3d4db7;
+            color: #fff;
+        }
+        .block-visual {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 10px 0;
+        }
+        .block-box {
+            min-width: 140px;
+            background: #1a1f4e;
+            border: 2px solid #3d4db7;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            position: relative;
+        }
+        .block-box.genesis { border-color: #ffd700; }
+        .block-box.finalized { border-color: #4CAF50; }
+        .block-box .block-idx {
+            font-size: 18px;
+            font-weight: 700;
+            color: #7c8aff;
+        }
+        .block-box .block-hash {
+            font-size: 10px;
+            color: #666;
+            margin-top: 4px;
+            word-break: break-all;
+        }
+        .block-box .block-tx {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 6px;
+        }
+        .block-arrow {
+            display: flex;
+            align-items: center;
+            color: #3d4db7;
+            font-size: 24px;
+        }
+        .peers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        .peer-card {
+            background: #1a1f4e;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .peer-card .peer-name { font-weight: 600; color: #7c8aff; }
+        .peer-card .peer-status { font-size: 12px; margin-top: 4px; }
+        .peer-online { color: #4CAF50; }
+        .peer-offline { color: #f44336; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>&#9939; Mini Blockchain Dashboard</h1>
+        <div class="node-info">
+            <span>Node: <strong id="headerNodeId">{{ node_id }}</strong></span>
+            <span>Port: <strong>{{ port }}</strong></span>
+            <span id="leaderBadge" class="badge badge-voter">Voter</span>
+            <span id="chainValidBadge" class="badge badge-valid">Chain Valid</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="node-selector" id="nodeSelector"></div>
+
+        <div class="stat-grid">
+            <div class="stat-item">
+                <div class="value" id="statBlocks">1</div>
+                <div class="label">Blocks</div>
+            </div>
+            <div class="stat-item">
+                <div class="value" id="statPending">0</div>
+                <div class="label">Pending TX</div>
+            </div>
+            <div class="stat-item">
+                <div class="value" id="statPeers">0</div>
+                <div class="label">Peers</div>
+            </div>
+            <div class="stat-item">
+                <div class="value" id="statBalance">0</div>
+                <div class="label">Balance</div>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <h2>&#128279; Blockchain</h2>
+            <div class="block-visual" id="blockVisual"></div>
+        </div>
+
+        <div class="card">
+            <h2>&#128176; Create Transaction</h2>
+            <div class="form-group">
+                <label>Receiver Address</label>
+                <input type="text" id="txReceiver" placeholder="Enter receiver address...">
+            </div>
+            <div class="form-group">
+                <label>Amount</label>
+                <input type="number" id="txAmount" placeholder="0.0" step="0.1" min="0">
+            </div>
+            <button class="btn btn-primary" onclick="createTransaction()">Send Transaction</button>
+        </div>
+
+        <div class="card">
+            <h2>&#9874; Mining & Consensus</h2>
+            <button class="btn btn-success" onclick="proposeBlock()" id="proposeBtn">
+                Propose New Block
+            </button>
+            <div id="votingStatus" style="margin-top: 15px;"></div>
+            <div id="votingHistory" style="margin-top: 15px;"></div>
+        </div>
+
+        <div class="card">
+            <h2>&#128101; Network Peers</h2>
+            <div class="peers-grid" id="peersGrid"></div>
+        </div>
+
+        <div class="card">
+            <h2>&#128203; Pending Transactions</h2>
+            <div id="pendingTxList">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>TX ID</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pendingTxBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <h2>&#128220; Activity Log</h2>
+            <div class="log-area" id="logArea"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPort = {{ port }};
+        const allPorts = [];
+        const logs = [];
+
+        function addLog(msg, type = '') {
+            const time = new Date().toLocaleTimeString();
+            logs.unshift({ time, msg, type });
+            if (logs.length > 50) logs.pop();
+            renderLogs();
+        }
+
+        function renderLogs() {
+            const area = document.getElementById('logArea');
+            area.innerHTML = logs.map(l =>
+                `<div class="log-entry ${l.type}">[${l.time}] ${l.msg}</div>`
+            ).join('');
+        }
+
+        async function fetchAPI(path, options = {}) {
+            try {
+                const res = await fetch(`http://localhost:${currentPort}${path}`, options);
+                return await res.json();
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function refreshStatus() {
+            const status = await fetchAPI('/api/status');
+            if (!status) return;
+
+            document.getElementById('headerNodeId').textContent = status.node_id;
+            document.getElementById('statBlocks').textContent = status.chain_length;
+            document.getElementById('statPending').textContent = status.pending_tx;
+            document.getElementById('statPeers').textContent = status.peers.length;
+
+            const leaderBadge = document.getElementById('leaderBadge');
+            if (status.is_leader) {
+                leaderBadge.textContent = 'Leader';
+                leaderBadge.className = 'badge badge-leader';
+            } else {
+                leaderBadge.textContent = 'Voter';
+                leaderBadge.className = 'badge badge-voter';
+            }
+
+            const validBadge = document.getElementById('chainValidBadge');
+            validBadge.textContent = status.chain_valid ? 'Chain Valid' : 'Chain Invalid';
+            validBadge.className = status.chain_valid ? 'badge badge-valid' : 'badge badge-invalid';
+
+            document.getElementById('proposeBtn').disabled = !status.is_leader;
+            document.getElementById('proposeBtn').textContent =
+                status.is_leader ? 'Propose New Block' : `Leader: ${status.current_leader}`;
+        }
+
+        async function refreshChain() {
+            const data = await fetchAPI('/api/chain');
+            if (!data) return;
+
+            const visual = document.getElementById('blockVisual');
+            visual.innerHTML = data.chain.map((block, i) => {
+                const cls = i === 0 ? 'genesis' : (block.finalized ? 'finalized' : '');
+                const arrow = i > 0 ? '<div class="block-arrow">&#9654;</div>' : '';
+                return `${arrow}<div class="block-box ${cls}">
+                    <div class="block-idx">#${block.index}</div>
+                    <div class="block-hash">${block.hash.substring(0, 16)}...</div>
+                    <div class="block-tx">${block.transactions.length} TX</div>
+                    <div style="font-size:11px;color:#888;margin-top:4px;">
+                        ${block.proposer === 'SYSTEM' ? 'Genesis' : block.proposer}
+                    </div>
+                    <div style="font-size:10px;color:#4CAF50;margin-top:2px;">
+                        ${Object.keys(block.votes).length} votes
+                    </div>
+                </div>`;
+            }).join('');
+
+            const tbody = document.getElementById('pendingTxBody');
+            tbody.innerHTML = data.pending_transactions.map(tx =>
+                `<tr>
+                    <td class="hash">${tx.tx_id.substring(0, 12)}...</td>
+                    <td class="hash">${tx.sender === 'SYSTEM' ? 'SYSTEM' : tx.sender.substring(0, 12) + '...'}</td>
+                    <td class="hash">${tx.receiver.substring(0, 12)}...</td>
+                    <td>${tx.amount}</td>
+                </tr>`
+            ).join('');
+        }
+
+        async function refreshVoting() {
+            const data = await fetchAPI('/api/voting');
+            if (!data) return;
+
+            const container = document.getElementById('votingStatus');
+            if (data.current_round) {
+                const r = data.current_round;
+                const total = r.total_nodes;
+                const approveW = total > 0 ? (r.approve_count / total * 100) : 0;
+                const rejectW = total > 0 ? (r.reject_count / total * 100) : 0;
+                container.innerHTML = `
+                    <h3 style="color:#ffd700;font-size:14px;margin-bottom:8px;">
+                        Active Vote: Block #${r.block_index}
+                    </h3>
+                    <div style="font-size:12px;color:#aaa;margin-bottom:8px;">
+                        Need ${r.required_approvals}/${total} approvals
+                    </div>
+                    <div class="vote-bar">
+                        <div class="vote-approve" style="width:${approveW}%">
+                            ${r.approve_count > 0 ? r.approve_count + ' Approve' : ''}
+                        </div>
+                        <div class="vote-reject" style="width:${rejectW}%">
+                            ${r.reject_count > 0 ? r.reject_count + ' Reject' : ''}
+                        </div>
+                        <div class="vote-pending"></div>
+                    </div>
+                    <div style="font-size:12px;color:#aaa;">Status: ${r.status}</div>
+                `;
+            } else {
+                container.innerHTML = '<div style="color:#666;font-size:13px;">No active voting round</div>';
+            }
+
+            const histContainer = document.getElementById('votingHistory');
+            if (data.history.length > 0) {
+                const recent = data.history.slice(-3).reverse();
+                histContainer.innerHTML = '<h3 style="color:#7c8aff;font-size:13px;margin-bottom:8px;">Recent Votes</h3>' +
+                    recent.map(r => `
+                        <div style="background:#1a1f4e;border-radius:6px;padding:8px;margin-bottom:6px;font-size:12px;">
+                            Block #${r.block_index} -
+                            <span style="color:${r.status === 'approved' ? '#4CAF50' : '#f44336'}">
+                                ${r.status.toUpperCase()}
+                            </span>
+                            (${r.approve_count}/${r.required_approvals})
+                        </div>
+                    `).join('');
+            }
+        }
+
+        async function refreshPeers() {
+            const data = await fetchAPI('/api/peers');
+            if (!data) return;
+
+            const grid = document.getElementById('peersGrid');
+            const peerChecks = data.peers.map(async peer => {
+                try {
+                    const res = await fetch(`http://localhost:${peer.port}/api/status`, { signal: AbortSignal.timeout(1000) });
+                    const st = await res.json();
+                    return { ...peer, online: true, chain_length: st.chain_length, is_leader: st.is_leader };
+                } catch {
+                    return { ...peer, online: false };
+                }
+            });
+            const peers = await Promise.all(peerChecks);
+            grid.innerHTML = peers.map(p => `
+                <div class="peer-card">
+                    <div class="peer-name">${p.node_id}</div>
+                    <div class="peer-status ${p.online ? 'peer-online' : 'peer-offline'}">
+                        ${p.online ? '&#9679; Online' : '&#9679; Offline'}
+                    </div>
+                    ${p.online ? `<div style="font-size:11px;color:#aaa;margin-top:4px;">
+                        Blocks: ${p.chain_length} ${p.is_leader ? '| Leader' : ''}
+                    </div>` : ''}
+                    <button class="node-btn" style="margin-top:8px;padding:4px 12px;font-size:11px;"
+                            onclick="switchView(${p.port})">View</button>
+                </div>
+            `).join('');
+        }
+
+        async function refreshBalance() {
+            const wallet = await fetchAPI('/api/wallet');
+            if (!wallet) return;
+            const balance = await fetchAPI(`/api/balance/${wallet.address}`);
+            if (balance) {
+                document.getElementById('statBalance').textContent = balance.balance.toFixed(1);
+            }
+        }
+
+        async function createTransaction() {
+            const receiver = document.getElementById('txReceiver').value.trim();
+            const amount = parseFloat(document.getElementById('txAmount').value);
+            if (!receiver || isNaN(amount) || amount <= 0) {
+                addLog('Invalid transaction parameters', 'error');
+                return;
+            }
+            const result = await fetchAPI('/api/transaction/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ receiver, amount }),
+            });
+            if (result && result.transaction) {
+                addLog(`Transaction sent: ${amount} to ${receiver.substring(0, 12)}...`, 'success');
+                document.getElementById('txReceiver').value = '';
+                document.getElementById('txAmount').value = '';
+                refreshAll();
+            } else {
+                addLog('Transaction failed: ' + (result?.error || 'Unknown error'), 'error');
+            }
+        }
+
+        async function proposeBlock() {
+            addLog('Proposing new block...', 'info');
+            const result = await fetchAPI('/api/block/mine', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (result && result.block) {
+                addLog(`Block #${result.block.index} proposed with ${result.block.transactions.length} TX`, 'success');
+                setTimeout(refreshAll, 1000);
+            } else {
+                addLog('Block proposal failed: ' + (result?.error || 'Unknown error'), 'error');
+            }
+        }
+
+        function switchView(port) {
+            currentPort = port;
+            document.querySelectorAll('.node-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            addLog(`Switched view to port ${port}`, 'info');
+            refreshAll();
+        }
+
+        function buildNodeSelector() {
+            const selector = document.getElementById('nodeSelector');
+            const ports = [{{ port }}];
+            fetchAPI('/api/peers').then(data => {
+                if (data) {
+                    data.peers.forEach(p => ports.push(p.port));
+                    ports.sort();
+                    selector.innerHTML = ports.map(p =>
+                        `<button class="node-btn ${p === currentPort ? 'active' : ''}"
+                                 onclick="switchView(${p})">
+                            Node ${p} ${p === {{ port }} ? '(this)' : ''}
+                        </button>`
+                    ).join('');
+                }
+            });
+        }
+
+        async function refreshAll() {
+            await Promise.all([
+                refreshStatus(),
+                refreshChain(),
+                refreshVoting(),
+                refreshPeers(),
+                refreshBalance(),
+            ]);
+        }
+
+        buildNodeSelector();
+        refreshAll();
+        setInterval(refreshAll, 3000);
+    </script>
+</body>
+</html>
